@@ -1,0 +1,52 @@
+name: Build SideStore (fix -20970, macos-15-intel v2)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fix20970-intel2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build SideStore - fix -20970 (intel v2)
+    runs-on: macos-15-intel
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Setup Xcode
+        uses: maxim-lobanov/setup-xcode@v1.7.0
+        with:
+          xcode-version: "26.3"
+
+      - name: Install ldid
+        run: |
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          brew install ldid
+          ldid -h 2>&1 | head -2 || true
+
+      - name: Build
+        run: |
+          set -o pipefail
+          make -B build 2>&1 | tee build.log
+          make fakesign 2>&1 | tee -a build.log
+          make ipa 2>&1 | tee -a build.log
+          zip -r -9 ./SideStore.dSYMs.zip ./SideStore.xcarchive/dSYMs || true
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SideStore-fix20970-ipa
+          path: SideStore.ipa
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: build-logs
+          path: build.log
