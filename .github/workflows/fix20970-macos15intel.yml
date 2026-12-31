@@ -1,0 +1,44 @@
+name: Build SideStore (fix -20970, macos-15-intel)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fix20970-macos15intel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build SideStore - fix -20970 (hosted macos-15-intel)
+    runs-on: macos-15-intel
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - run: brew install ldid xcbeautify
+
+      - name: Setup Xcode
+        uses: maxim-lobanov/setup-xcode@v1.7.0
+        with:
+          xcode-version: "26.3"
+
+      - name: Build
+        run: |
+          python3 scripts/ci/workflow.py build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SideStore-fix20970-ipa-macos15intel
+          path: SideStore.ipa
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: build-logs-macos15intel
+          path: build/logs
